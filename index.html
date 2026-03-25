@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code Scanner - ស្កែន QR កូដ</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Khmer OS Siemreap', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .scanner-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            margin-bottom: 30px;
+        }
+
+        #qr-reader {
+            border: 3px solid #667eea;
+            border-radius: 10px;
+            overflow: hidden;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .controls {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 5px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: bold;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .result-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            margin-bottom: 30px;
+            display: none;
+        }
+
+        .result-section.active {
+            display: block;
+        }
+
+        .scan-result {
+            background: #f0f4ff;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 15px;
+            border-left: 5px solid #667eea;
+        }
+
+        .scan-result h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .scan-result p {
+            color: #333;
+            word-break: break-all;
+            line-height: 1.6;
+        }
+
+        .generated-image {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .generated-image img {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .history-section {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .history-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid #764ba2;
+        }
+
+        .history-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+            transition: all 0.3s;
+        }
+
+        .history-item img {
+            max-width: 200px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+
+        .timestamp {
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+
+        .status-message {
+            text-align: center;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .status-message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+
+        canvas {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔍 ស្កែន QR កូដ</h1>
+            <p>QR Code Scanner & Image Generator</p>
+        </header>
+
+        <div class="scanner-section">
+            <h2 style="text-align: center; color: #667eea; margin-bottom: 20px;">ស្កែនកូដ / Scan QR Code</h2>
+            <div id="qr-reader"></div>
+            <div class="controls">
+                <button id="start-scan">បើកកាមេរ៉ា / Start Camera</button>
+                <button id="stop-scan" style="display: none;">បិទកាមេរ៉ា / Stop Camera</button>
+            </div>
+        </div>
+
+        <div class="result-section" id="result-section">
+            <h2 style="color: #667eea; margin-bottom: 15px;">លទ្ធផលស្កែន / Scan Result</h2>
+            <div id="scan-result"></div>
+            <div class="generated-image" id="generated-image"></div>
+        </div>
+
+        <div class="history-section">
+            <h2 style="color: #764ba2; margin-bottom: 20px;">ប្រវត្តិស្កែន / Scan History</h2>
+            <button id="load-history">ផ្ទុកប្រវត្តិ / Load History</button>
+            <div id="history-list"></div>
+        </div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <script>
+        let html5QrCode;
+        let isScanning = false;
+
+        const startBtn = document.getElementById('start-scan');
+        const stopBtn = document.getElementById('stop-scan');
+        const resultSection = document.getElementById('result-section');
+        const scanResultDiv = document.getElementById('scan-result');
+        const generatedImageDiv = document.getElementById('generated-image');
+        const historyList = document.getElementById('history-list');
+        const loadHistoryBtn = document.getElementById('load-history');
+
+        // Initialize QR Scanner
+        html5QrCode = new Html5Qrcode("qr-reader");
+
+        startBtn.addEventListener('click', startScanning);
+        stopBtn.addEventListener('click', stopScanning);
+        loadHistoryBtn.addEventListener('click', loadHistory);
+
+        async function startScanning() {
+            try {
+                startBtn.disabled = true;
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    {
+                        fps: 10,
+                        qrbox: { width: 250, height: 250 }
+                    },
+                    onScanSuccess,
+                    onScanError
+                );
+                isScanning = true;
+                startBtn.style.display = 'none';
+                stopBtn.style.display = 'inline-block';
+            } catch (err) {
+                console.error('Error starting scanner:', err);
+                alert('មិនអាចបើកកាមេរ៉ាបានទេ / Cannot access camera');
+                startBtn.disabled = false;
+            }
+        }
+
+        async function stopScanning() {
+            if (isScanning) {
+                await html5QrCode.stop();
+                isScanning = false;
+                stopBtn.style.display = 'none';
+                startBtn.style.display = 'inline-block';
+                startBtn.disabled = false;
+            }
+        }
+
+        async function onScanSuccess(decodedText, decodedResult) {
+            // Stop scanning after successful scan
+            stopScanning();
+
+            // Show result
+            resultSection.classList.add('active');
+            scanResultDiv.innerHTML = `
+                <div class="scan-result">
+                    <h3>✅ ស្កែនជោគជ័យ / Scan Successful</h3>
+                    <p><strong>QR Data:</strong> ${decodedText}</p>
+                </div>
+            `;
+
+            // Generate and display QR code image
+            await generateAndSaveQRImage(decodedText);
+        }
+
+        function onScanError(errorMessage) {
+            // Ignore scan errors during scanning
+        }
+
+        async function generateAndSaveQRImage(qrData) {
+            try {
+                // Generate QR code image using canvas
+                const canvas = document.getElementById('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                // Simple QR visualization (in production, use a proper QR library)
+                canvas.width = 400;
+                canvas.height = 500;
+                
+                // Background
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Title
+                ctx.fillStyle = '#667eea';
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('QR Scan Result', canvas.width/2, 40);
+                
+                // QR Data
+                ctx.fillStyle = '#333';
+                ctx.font = '16px Arial';
+                const maxWidth = canvas.width - 40;
+                wrapText(ctx, qrData, canvas.width/2, 100, maxWidth, 24);
+                
+                // Timestamp
+                ctx.fillStyle = '#666';
+                ctx.font = '14px Arial';
+                ctx.fillText(new Date().toLocaleString(), canvas.width/2, canvas.height - 30);
+                
+                // Border
+                ctx.strokeStyle = '#667eea';
+                ctx.lineWidth = 5;
+                ctx.strokeRect(10, 10, canvas.width-20, canvas.height-20);
+                
+                // Convert to base64
+                const imageData = canvas.toDataURL('image/png');
+                
+                // Save to server
+                const formData = new FormData();
+                formData.append('action', 'scan');
+                formData.append('qr_data', qrData);
+                formData.append('image_data', imageData);
+                
+                const response = await fetch('api.php', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    generatedImageDiv.innerHTML = `
+                        <h3 style="color: #764ba2;">រូបភាពដែលបង្កើត / Generated Image</h3>
+                        <img src="${result.image_url}" alt="Scan Image">
+                        <div class="status-message success">
+                            ✓ រក្សាទុករួចរាល់! / Saved successfully!
+                        </div>
+                    `;
+                } else {
+                    generatedImageDiv.innerHTML = `
+                        <div class="status-message error">
+                            ✗ កំហុស: ${result.error || result.message}
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                generatedImageDiv.innerHTML = `
+                    <div class="status-message error">
+                        ✗ មានបញ្ហាក្នុងការរក្សាទុក / Error saving scan
+                    </div>
+                `;
+            }
+        }
+
+        function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+            const words = text.split(' ');
+            let line = '';
+            let currentY = y;
+
+            for (let n = 0; n < words.length; n++) {
+                const testLine = line + words[n] + ' ';
+                const metrics = ctx.measureText(testLine);
+                const testWidth = metrics.width;
+                
+                if (testWidth > maxWidth && n > 0) {
+                    ctx.fillText(line, x, currentY);
+                    line = words[n] + ' ';
+                    currentY += lineHeight;
+                } else {
+                    line = testLine;
+                }
+            }
+            ctx.fillText(line, x, currentY);
+        }
+
+        async function loadHistory() {
+            historyList.innerHTML = '<div class="loading">កំពុងផ្ទុក / Loading</div>';
+            
+            try {
+                const response = await fetch('api.php?action=history');
+                const result = await response.json();
+                
+                if (result.success && result.scans.length > 0) {
+                    historyList.innerHTML = result.scans.map(scan => `
+                        <div class="history-item">
+                            <div><strong>QR Data:</strong> ${scan.qr_data}</div>
+                            <div class="timestamp">⏰ ${scan.scanned_at}</div>
+                            ${scan.image_url ? `<img src="${scan.image_url}" alt="Scan Image">` : ''}
+                        </div>
+                    `).join('');
+                } else {
+                    historyList.innerHTML = '<p style="text-align: center; color: #666;">មិនមានប្រវត្តិ / No history found</p>';
+                }
+            } catch (error) {
+                console.error('Error loading history:', error);
+                historyList.innerHTML = '<p style="text-align: center; color: red;">កំហុសក្នុងការផ្ទុក / Error loading history</p>';
+            }
+        }
+
+        // Load history on page load
+        loadHistory();
+    </script>
+</body>
+</html>
